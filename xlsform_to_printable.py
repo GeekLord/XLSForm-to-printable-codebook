@@ -46,9 +46,10 @@ import argparse
 import asyncio
 import base64
 import mimetypes
+import tempfile
+from pathlib import Path
 from bs4 import BeautifulSoup
 import openpyxl
-from playwright.async_api import async_playwright
 
 # Optional PIL / Pillow import for proportional image sizing
 try:
@@ -658,6 +659,37 @@ def get_lang_value(dict_of_langs, target_lang):
     return ''
 
 
+# Shown wherever a form references an image file that cannot be found.
+_PLACEHOLDER_PNG_B64 = (
+    'iVBORw0KGgoAAAANSUhEUgAAAPAAAACgAQMAAAAIFXMmAAAABlBMVEXw8PCCgoKWFTEHAAADS0lEQVR42u2Yv2sUQRTHv/Nu'
+    'z13WkFxxRSpZrO4fEDuz2ljYXCnY+CdoLzqKdf6GQxD8L9xgI/gPHAgypBNSXCA5Tm7Ztdhfb2bebGPsskUI+WT2PeYz897M'
+    'qhpjD+FfMC7G4EPajuEZ1TpMVQ6TjyQWEzZhnIKwDuMIhCqMlyDswzgDDIoQnSCGQRYOHROwC+E5QCPTmgAEBJWuABggMK0K'
+    'iKn5D+mZomGzYOiYAJQyXrSrJaB81mJZucrb2MhDqzAmALLytF+pa3nGO1zJsju8D8jupqyQZAOIG5wFQjeZS8rnbI9diDPe'
+    '41qW3dvUguwhtq98Cg5mcuhudCnJHqrDVpI9YFe5yq3YrvJ2VBfbVZ46lWktzDjDlSCb4b0km81X4ckefLvKu9B95rbyuVdT'
+    'L/wZ57gWZHOV2pVtxebKp/D/OhNCs9GlJ9vqBltPtoUH5SoXYg/KhyEs9qA8FTvR2p1xG1eubBvvIchjk1XYsi3fwygWmmfe'
+    'KZ/DfXktPHoY/V75zw006Fs8gtXp4cHkrDo8fnS0O/lmzk6PS2c03X35Afj8+vvls+cAfji4rDao8QtAZVB3e6ZdGnVS3vkN'
+    'qK85cHAFoNL2aGVtYu1mfg+v3tQAcKRZLejw6lCvPiIHcKnZhupK7uZ8/OUnVxlQPy6AqwMA5KRmngAw9wFQ9kmbyImNP6u3'
+    'wAsNXH/5CTzg61zq79rdJbdL8UbxO6G2sKXYFJKsKWJRKb98JTQd4zcYLZa9qVBH2e+J3yv46IXQdEhoMFsJDw2GnzOM8J5c'
+    'iJ0KTYeNiYSmw/BSaDoMZ0LTGVKb8JkuvFYTSeeSIXOrwey82Il4SSP/NGEpN45sS3kfe2pj4/ySiGfBfvTCxqWTmnMS3dpY'
+    'OWfFXrmRN0tuxU5dvLFeHrl4beGliysLe6f/PU9t4m/dgvmOAveONvO5j3csdhK6l5Mv21JufNluwZ5K2PQ/k9Bdrxm9kHDZ'
+    'pybeNLcdVuJdsFFugpUxb2OnMt60L49kvG7xUsZViwO3+32T2iRUrQvEMKHQQIaYRNm9cgrMeKucRNmDcqPCnUTHJMvulZtk'
+    '5FtOTLLsTjmFPis0ykmNfOupNc7HmuBTSsfwRv3PT2B/AVy38kd2cLsnAAAAAElFTkSuQmCC'
+)
+_missing_images_reported = set()
+
+
+def _placeholder_image_path(image_filename):
+    """Warn once per missing image and return the path of a stand-in 'image not found' PNG."""
+    if image_filename not in _missing_images_reported:
+        _missing_images_reported.add(image_filename)
+        print(f"  Warning: image '{image_filename}' not found, using a placeholder.")
+    path = os.path.join(tempfile.gettempdir(), 'xlsform_image_not_found.png')
+    if not os.path.isfile(path):
+        with open(path, 'wb') as f:
+            f.write(base64.b64decode(_PLACEHOLDER_PNG_B64))
+    return path
+
+
 def resolve_image_path(image_filename, excel_path):
     """
     Locate an image file referenced in an XLSForm.
@@ -675,7 +707,8 @@ def resolve_image_path(image_filename, excel_path):
         excel_path (str): Filesystem path to the source XLSForm .xlsx file.
 
     Returns:
-        str | None: Absolute path to the resolved image file, or None if not found.
+        str | None: Absolute path to the resolved image file, a placeholder image
+        if it cannot be found, or None if no filename was given.
     """
     if not image_filename or not str(image_filename).strip():
         return None
@@ -723,7 +756,7 @@ def resolve_image_path(image_filename, excel_path):
             except OSError:
                 pass
 
-    return None
+    return _placeholder_image_path(image_filename)
 
 
 def image_to_base64_data_uri(image_path):
@@ -756,7 +789,8 @@ def image_to_base64_data_uri(image_path):
         with open(image_path, 'rb') as f:
             b64_str = base64.b64encode(f.read()).decode('ascii')
         return f"data:{mime};base64,{b64_str}"
-    except Exception:
+    except Exception as e:
+        print(f"  Warning: could not read image '{image_path}': {e}")
         return None
 
 
@@ -1917,11 +1951,12 @@ def generate_docx(parser, docx_path, language='Default'):
 
 async def generate_pdf(html_path, pdf_path):
     """Render HTML codebook to landscape A4 PDF via Playwright Chromium."""
+    # Imported here so --no-pdf works without Playwright installed.
+    from playwright.async_api import async_playwright
     async with async_playwright() as p:
         browser = await p.chromium.launch()
         page = await browser.new_page()
-        await page.goto(f'file:///{os.path.abspath(html_path)}', wait_until='networkidle')
-        await page.wait_for_timeout(1000)
+        await page.goto(Path(html_path).resolve().as_uri(), wait_until='networkidle')
         await page.pdf(
             path=pdf_path,
             format='A4',

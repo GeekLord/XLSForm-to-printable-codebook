@@ -13,7 +13,6 @@ This workspace converts XLSForm spreadsheets (`.xlsx`) directly into responsive,
 - `xlsform_to_printable.py` — primary direct converter script. Parses XLSForm `.xlsx` files directly, normalizes multi-platform syntax, auto-detects all languages, explains platform metadata (`start`, `end`, `deviceid`, `username`, `audit`), categorizes calculation formulas (`pulldata`, `jr:choice-name`, `once(now())`, `format-date-time`, `decimal-date-time`, `substr`), renders choice tables in the Answer column, embeds responsive/print CSS, and outputs HTML, PDF, and DOCX codebooks for all languages.
 - `html_make_responsive.py` — legacy script. Keeps original SurveyCTO table layout, injects responsive + print CSS, then renders a landscape A4 PDF via Playwright/Chromium.
 - `html_make_responsive_print.py` — alternative legacy script. Restructures SurveyCTO tables into card-style `.question-item` blocks for portrait A4 printing.
-- `backup_html_make_responsive.py` — frozen reference copy. Do not treat as an entry point and do not edit unless asked.
 - `*_English.html` / `*_Hindi.html` — generated HTML codebooks, one pair per form.
 - `*_English.pdf` / `*_Hindi.pdf` — generated landscape A4 PDF codebooks.
 - `*_English.docx` / `*_Hindi.docx` — generated editable landscape A4 Word codebooks.
