@@ -172,7 +172,7 @@ When an XLSForm includes media image references in `survey` or `choices` sheets:
 - **Automatic Resolution**: Image files are discovered in the same folder as the XLSForm spreadsheet, a `media/` sub-folder, or an ODK standard `<form_base>-media/` directory, with case-insensitive matching across platforms.
 - **Embedded in HTML & PDF**: Images are encoded as self-contained Base64 data URIs (`data:image/<type>;base64,...`), ensuring generated HTML and PDF files remain completely portable without broken links.
 - **Embedded in DOCX**: Images are scaled proportionally to fit page geometry and inserted into WordprocessingML drawings in codebook table cells and questionnaire flows.
-- **Missing Image Safety**: If an image referenced in the form is not found, a subtle indicator (`[Image: filename (file not found)]`) is rendered rather than failing or disrupting document layout.
+- **Missing Image Safety**: If an image referenced in the form is not found, a grey "IMAGE NOT FOUND" placeholder is embedded in its place and a warning naming the file is printed, rather than failing or disrupting document layout.
 
 ## Platform metadata reference
 
@@ -276,7 +276,6 @@ Word documents are generated directly from parsed survey data using `python-docx
 - `Questionnaire/Pradhan_Qualitative_Survey_2026.xlsx`: Companion sample workbook located in the Questionnaire directory.
 - `html_make_responsive.py`: Legacy post-processor for survey-platform exported HTML. Adds responsive and print styles to existing HTML tables and renders landscape A4 PDFs.
 - `html_make_responsive_print.py`: Alternative legacy post-processor that restructures exported HTML tables into card-style question blocks for portrait A4 printing.
-- `backup_html_make_responsive.py`: Reference archive of the earlier HTML post-processor.
 - `xlsform_to_printable_plan.md`: Technical documentation containing the XLSForm element mapping matrix, calculation rules, and parser architecture.
 - `requirements.txt`: Pinned Python package dependencies (`openpyxl`, `beautifulsoup4`, `playwright`, `python-docx`).
 
